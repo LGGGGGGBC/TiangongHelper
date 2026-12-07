@@ -1,12 +1,13 @@
 name: Build unsigned IPA
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      configuration:
-        description: "构建配置"
-        required: false
-        default: Release
+
+permissions:
+  contents: write
+  issues: write
 
 jobs:
   build:
@@ -16,34 +17,55 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: |
+          set -o pipefail
+          brew install xcodegen 2>&1 | tee -a build.log
 
       - name: Generate Xcode project
-        run: xcodegen generate
+        run: |
+          set -o pipefail
+          xcodegen generate 2>&1 | tee -a build.log
 
       - name: Build (no code signing)
         run: |
+          set -o pipefail
           xcodebuild \
             -project TiangongHelper.xcodeproj \
             -scheme TiangongHelper \
-            -configuration ${{ github.event.inputs.configuration }} \
+            -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
             -destination 'generic/platform=iOS' \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
-            build
+            build 2>&1 | tee -a build.log
 
       - name: Package IPA
         run: |
+          set -o pipefail
           mkdir -p out/Payload
-          cp -R build/Build/Products/*-iphoneos/TiangongHelper.app out/Payload/
+          cp -R build/Build/Products/Release-iphoneos/TiangongHelper.app out/Payload/
           cd out
           zip -r TiangongHelper-unsigned.ipa Payload
+          ls -la
 
-      - uses: actions/upload-artifact@v4
+      - name: Publish release with IPA
+        if: success()
+        uses: softprops/action-gh-release@v2
         with:
-          name: TiangongHelper-unsigned-ipa
-          path: out/TiangongHelper-unsigned.ipa
-          if-no-files-found: error
+          tag_name: v1.0.0
+          name: 天工助手 1.0.0（未签名 IPA）
+          body: |
+            未签名 IPA，用全能签 / AltStore / SideStore / Sideloadly 自签安装。
+            iOS 16+。免费账号 7 天过期。
+          files: out/TiangongHelper-unsigned.ipa
+
+      - name: Report build failure as issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ ! -f build.log ]; then echo "no build log" > build.log; fi
+          tail -n 150 build.log > failure.txt
+          gh issue create --title "build failed $(date +%Y%m%d-%H%M)" --body-file failure.txt || true
