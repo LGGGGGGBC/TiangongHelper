@@ -1,0 +1,49 @@
+name: Build unsigned IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      configuration:
+        description: "构建配置"
+        required: false
+        default: Release
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build (no code signing)
+        run: |
+          xcodebuild \
+            -project TiangongHelper.xcodeproj \
+            -scheme TiangongHelper \
+            -configuration ${{ github.event.inputs.configuration }} \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package IPA
+        run: |
+          mkdir -p out/Payload
+          cp -R build/Build/Products/*-iphoneos/TiangongHelper.app out/Payload/
+          cd out
+          zip -r TiangongHelper-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TiangongHelper-unsigned-ipa
+          path: out/TiangongHelper-unsigned.ipa
+          if-no-files-found: error
