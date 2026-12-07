@@ -1,0 +1,15 @@
+name: Actions 自检
+
+on:
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 打印环境
+        run: |
+          echo "runner ok"
+          uname -a
+          echo "repo: ${{ github.repository }}"
