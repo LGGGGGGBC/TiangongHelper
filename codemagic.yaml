@@ -1,0 +1,40 @@
+# Codemagic 构建配置：编译出未签名 IPA，供全能签 / AltStore 自签使用
+
+workflows:
+  ios-unsigned:
+    name: 天工助手 未签名 IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+      vars:
+        XCODE_WORKSPACE: TiangongHelper.xcodeproj
+    scripts:
+      - name: 安装 XcodeGen 并生成工程
+        script: |
+          set -e
+          brew install xcodegen
+          xcodegen generate
+      - name: 编译（跳过签名）
+        script: |
+          set -o pipefail
+          xcodebuild \
+            -project TiangongHelper.xcodeproj \
+            -scheme TiangongHelper \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+      - name: 打包成 IPA
+        script: |
+          set -e
+          mkdir -p out/Payload
+          cp -R build/Build/Products/Release-iphoneos/TiangongHelper.app out/Payload/
+          cd out
+          zip -r TiangongHelper-unsigned.ipa Payload
+          ls -lh TiangongHelper-unsigned.ipa
+    artifacts:
+      - out/TiangongHelper-unsigned.ipa

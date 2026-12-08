@@ -18,6 +18,7 @@ targets:
     platform: iOS
     sources:
       - path: Sources
+    scheme: {}
     info:
       path: Info.plist
       properties:
