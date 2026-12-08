@@ -42,7 +42,7 @@ struct Semester: Codable {
     var name: String = "本学期"
     var startDate: Date = Semester.suggestedStartDate()
     var totalWeeks: Int = 18
-    var periods: [PeriodTime] = Semester.defaultPeriods
+    var periods: [PeriodTime] = Semester.defaultPeriods()
 
     static func defaultPeriods() -> [PeriodTime] {
         [
